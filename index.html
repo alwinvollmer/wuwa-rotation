@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Wuthering Waves Team Builder</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="favicon.ico" sizes="any">
@@ -308,20 +309,6 @@ video.live.shown{opacity:1}
 .team .match .dps{color:var(--ink); font-weight:600}
 .team .match .bucket{text-transform:uppercase; letter-spacing:.08em; font-size:.64rem; color:var(--ink-faint)}
 .team .match .var{margin-left:auto; font-size:.64rem; color:var(--ink-faint)}
-.team .match .wepTag{
-  font-family:"IBM Plex Mono",monospace; font-size:.64rem; font-weight:600;
-  border-radius:2px; padding:0 4px;
-}
-.team .match .wepTag.down{color:var(--bad); border:1px solid color-mix(in srgb,var(--bad) 40%,transparent)}
-.team .match .wepTag.up{color:var(--cyan); border:1px solid color-mix(in srgb,var(--cyan) 40%,transparent)}
-.team .match.wdown .dps{color:var(--bad)}
-.team .match.wup .dps{color:var(--cyan)}
-.team .match .seqTag{
-  font-family:"IBM Plex Mono",monospace; font-size:.64rem; font-weight:600;
-  border-radius:2px; padding:0 4px;
-}
-.team .match .seqTag.up{color:var(--cyan); border:1px solid color-mix(in srgb,var(--cyan) 40%,transparent)}
-.team .match .seqTag.down{color:var(--bad); border:1px solid color-mix(in srgb,var(--bad) 40%,transparent)}
 .team .match .swapTag{
   font-family:"IBM Plex Mono",monospace; font-size:.64rem; font-weight:600; color:var(--ink-faint);
   border:1px dashed var(--edge-hi); border-radius:2px; padding:0 4px;
@@ -338,6 +325,23 @@ video.live.shown{opacity:1}
   color:var(--gold); text-transform:uppercase; letter-spacing:.1em; font-weight:700;
   border:1px solid color-mix(in srgb,var(--gold) 45%,transparent); border-radius:2px; padding:0 4px;
 }
+.team .match.none{color:var(--ink-faint)}
+.invest{display:flex; align-items:center; gap:7px; font-size:.7rem; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-faint)}
+.invest select{
+  background:var(--slot); color:var(--ink); border:1px solid var(--edge-hi); border-radius:var(--r);
+  padding:3px 6px; font:600 .78rem "Barlow",sans-serif;
+}
+.invest select:hover,.invest select:focus-visible{border-color:var(--gold)}
+.btn.auto{padding:4px 11px; font-size:.72rem; align-self:center}
+.autoOpts{display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; font-size:.82rem; color:var(--ink-dim)}
+.autoOpts label{display:flex; align-items:center; gap:7px}
+.autoOpts select,.autoOpts input[type="number"]{
+  background:var(--slot); color:var(--ink); border:1px solid var(--edge-hi); border-radius:var(--r); padding:3px 6px; font:600 .8rem "Barlow",sans-serif;
+}
+.autoOpts input[type="number"]{width:62px}
+dialog p.autoSum{color:var(--ink); font-weight:600}
+.rec .m .mode{font-style:normal; font-size:.66rem; color:var(--ink-faint)}
+.recs .more{align-self:center; margin:4px 0; flex:none}
 .addteam{
   border:1px dashed var(--edge-hi); border-radius:var(--r); min-height:120px; color:var(--ink-faint);
   font-family:"Chakra Petch",sans-serif; font-size:.82rem; letter-spacing:.12em; text-transform:uppercase;
@@ -584,6 +588,9 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
     <section class="panel">
       <header>
         <h2>Teams</h2>
+        <label class="invest" title="Which investment the team DPS is read at">Investment <select id="invest"></select></label>
+        <button class="btn auto" id="btnAuto" title="Build the strongest set of teams from your roster and charges">Auto teams</button>
+        <button class="btn auto" id="btnUndo" title="Bring back the teams from before Auto teams" hidden>Undo</button>
         <span class="hint">drag portraits into slots &middot; drag a team header to reorder teams</span>
       </header>
       <div class="teams" id="teams"></div>
@@ -601,12 +608,31 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
 <dialog id="dlgChar">
   <div class="char-head" id="charHead"></div>
   <div class="body">
-    <p id="charIntro">Teams from the arabwuwa.com Team DPS projection. Ready-to-place teams come first.</p>
+    <p id="charIntro">Team DPS calculated by phrololab.com, main DPS listed first. Ready-to-place teams come first.</p>
     <div class="chips seqrow" id="seqRow" hidden></div>
     <div class="chips tiers" id="tierChips"></div>
     <ol class="recs" id="recs"></ol>
   </div>
   <footer><button class="btn primary" id="charClose">Done</button></footer>
+</dialog>
+
+<dialog id="dlgAuto">
+  <header><h2>Auto teams</h2></header>
+  <div class="body">
+    <p>The set of teams with the highest total DPS your owned resonators and their charges allow. Charges are the only limit: a strong team can appear more than once.</p>
+    <div class="autoOpts">
+      <label>Investment <select id="autoInvest"></select></label>
+      <label>Teams <input id="autoMax" type="number" min="1" max="99" placeholder="max"></label>
+      <label><input id="autoKeep" type="checkbox"> Keep full teams (incomplete ones are replaced)</label>
+    </div>
+    <p id="autoSum" class="autoSum"></p>
+    <ol class="recs" id="autoList"></ol>
+    <p id="autoLeft"></p>
+  </div>
+  <footer>
+    <button class="btn" id="autoCancel">Cancel</button>
+    <button class="btn primary" id="autoApply">Replace teams</button>
+  </footer>
 </dialog>
 
 <dialog id="dlg">
@@ -624,8 +650,8 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
 
 <script src="chars.js"></script>
 <script src="teams.js"></script>
-<script src="weapons.js"></script>
-<script src="sequences.js"></script>
+<script src="builds.js"></script>
+<script src="autoteams.js"></script>
 <script src="live.js"></script>
 <script>
 (function(){
@@ -639,38 +665,19 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
   const GROUP_NAME = { rover: "Rover" };
   const GROUP_FACE = { rover: (CHARS.find(c => GROUP(c.i) === "rover") || {}).i };
   const isShared = id => GROUP(id) !== id;
-  const WEP = (typeof WEAPONS !== "undefined" && WEAPONS) ? WEAPONS : {};
-  // Every resonator is assumed to hold their signature weapon — the one the
-  // projection calculates with. Unflag it and their teams are scaled down to
-  // what the best standard-banner weapon of that type is worth.
-  const weaponOf = id => WEP[id] || (isShared(id) ? WEP["rover-spectro"] : null);
-  const hasSig = id => !state.nosig[GROUP(id)];
-  const sigFactor = id => (hasSig(id) || !weaponOf(id)) ? 1 : weaponOf(id).f;
-  // arabwuwa lists a few standard weapons only at a higher refinement; say so
-  // rather than passing the number off as the R1 you would actually hold.
-  const wepNote = w => (w && w.r && w.r !== 5) ? " (only R" + w.r + " published)" : " R5";
-  // Most fallbacks are a standard-banner 5-star; where the page compares none,
-  // the best 4-star it does list stands in instead.
-  const wepKind = w => !w ? "" :
-    w.k === "4star" ? "4&#9733; stand-in" :
-    w.k === "worst" ? "weakest charted" : "standard";
+  // What phrololab calculates each resonator with: signature (s, limited resonators only), the
+  // weapon standing in for it at R0 (b), and the sequence always assumed (q: 4-stars and Rover are S6).
+  const BUILD = (typeof BUILDS !== "undefined" && BUILDS) ? BUILDS : {};
+  const buildOf = id => BUILD[id] || {};
+  const sigOf = id => buildOf(id).s || null;
+  const fixedSeq = id => buildOf(id).q === 6;
+  const hasSig = id => !sigOf(id) || !state.nosig[GROUP(id)];
   function toggleSig(id){
     const g = GROUP(id);
     if (state.nosig[g]) delete state.nosig[g]; else state.nosig[g] = true;
     commit();
   }
-  const SEQ = (typeof SEQUENCES !== "undefined" && SEQUENCES) ? SEQUENCES : {};
-  // Sequences are tracked per resonator, 0-6. The projection does not calculate
-  // everyone at S0 — the free and standard characters are assumed at S6 — so the
-  // multiplier is always taken relative to that character's own baseline.
-  const seqOf = id => SEQ[id] || (isShared(id) ? SEQ["rover-spectro"] : null);
   const seqAt = id => state.seq[GROUP(id)] || 0;
-  function seqFactor(id){
-    const d = seqOf(id);
-    if (!d) return 1;
-    const base = d.v[d.s0 || 0] || 100;
-    return (d.v[seqAt(id)] || 100) / base;
-  }
   function bumpSeq(id, step){
     const g = GROUP(id), next = (seqAt(id) + (step || 1) + 7) % 7;
     if (next) state.seq[g] = next; else delete state.seq[g];
@@ -708,6 +715,9 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
     m.addedNodes.forEach(n => n.nodeType === 1 && (n.matches("video.live") ? [n] : n.querySelectorAll("video.live")).forEach(v => liveObs.observe(v)));
     m.removedNodes.forEach(n => n.nodeType === 1 && (n.matches("video.live") ? [n] : n.querySelectorAll("video.live")).forEach(unload));
   })).observe(document.body, { childList: true, subtree: true });
+  const TIER_KEYS = TIERS.map(t => t[0]);          // phrololab team costs, cheapest first; TEAMS[].d follows it
+  const TIER_SHORT = ["S0R0", "S0R1 / R0", "S0R1", "S2R1 / R1", "S3R1 / R1", "S6R1 / R1", "S6R1 / S2R1", "S6R5 / S0R1", "S6R5"];
+  const S0R1 = 2;
   const SEED_OWNED = {"camellya":2,"jinhsi":1,"shorekeeper":2,"changli":1,"carlotta":1,"verina":3,"sanhua":2,"baizhi":2,"yangyang":2,"mortefi":1,"rover":1};
   const SEED_TEAMS = [["jinhsi","verina","sanhua"],["camellya","shorekeeper",null],[null,null,null]];
 
@@ -716,7 +726,7 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
   let filt = { q:"", el:new Set(), s:new Set(), owned:false, avail:false };
 
   function newTeam(c){ return { c: c || [null,null,null], p:false }; }   // declaration: load() runs before any const here
-  function blank(){ return { owned:{}, teams:[newTeam(),newTeam(),newTeam()], nosig:{}, seq:{}, seeded:false }; }
+  function blank(){ return { owned:{}, teams:[newTeam(),newTeam(),newTeam()], nosig:{}, seq:{}, tier:"auto", seeded:false }; }
   function migrate(s){
     const owned = {};
     for (const [k,v] of Object.entries(s.owned || {})){
@@ -734,6 +744,7 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
       if ((BY_ID[k] || GROUP_NAME[k]) && n > 0) seq[GROUP(k)] = Math.min(6, n);
     }
     s.seq = seq;
+    if (!TIER_KEYS.includes(s.tier)) s.tier = "auto";
     // v1 saved a team as a bare [a,b,c]; it is now { c:[a,b,c], p:premium }.
     s.teams = (Array.isArray(s.teams) ? s.teams : []).map(t => {
       const src = Array.isArray(t) ? t : (t && Array.isArray(t.c) ? t.c : null);
@@ -837,7 +848,8 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
     commit();
   }
   function removeTeam(ti){ state.teams.splice(ti,1); if (!state.teams.length) addTeam(); else commit(); }
-  function commit(){ state.seeded = false; save(); render(); }
+  let undoTeams = null;    // the board before Auto teams, until the next change
+  function commit(){ undoTeams = null; state.seeded = false; save(); render(); }
   function refreshDetails(){ if (detailId && $("#dlgChar").open) renderRecs(); }
 
   // ---- rendering ----
@@ -894,19 +906,15 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
           (own ? '<b class="left num">' + rest + '/' + n + '</b>' : '') +
           (isShared(c.i) ? '<b class="shared" title="Rover counts as one resonator: all forms share these charges">shared</b>' : '') +
           '<button type="button" class="info" title="Recommended teams for ' + c.n + '">i</button>' +
-          (own && seqOf(c.i)
+          (own && BUILD[c.i] && !fixedSeq(c.i)
             ? '<button type="button" class="seq s' + seqAt(c.i) + '" title="Sequence ' + seqAt(c.i) +
-              ' — click to advance, shift-click to go back (' +
-              Math.round(seqFactor(c.i) * 100) + '% of the projection\'s damage)">S' + seqAt(c.i) + '</button>'
+              ' — click to advance, shift-click to go back">S' + seqAt(c.i) + '</button>'
             : "") +
-          (own && weaponOf(c.i)
+          (own && sigOf(c.i)
             ? '<button type="button" class="sig" aria-pressed="' + (hasSig(c.i) ? "true" : "false") + '" title="' +
               (hasSig(c.i)
-                ? "Has " + weaponOf(c.i).s + " (signature) — click if not"
-                : "No " + weaponOf(c.i).s + ": teams led by them count as " +
-                  Math.round(weaponOf(c.i).f * 100) + "% (" + weaponOf(c.i).b + wepNote(weaponOf(c.i)) +
-                  (weaponOf(c.i).k === "4star" ? ", 4-star stand-in"
-                   : weaponOf(c.i).k === "worst" ? ", weakest charted option" : "") + ")") +
+                ? "Has " + sigOf(c.i) + " (signature) — click if not"
+                : "No " + sigOf(c.i) + ": counts as R0 with " + buildOf(c.i).b) +
               '">&#9876;</button>'
             : "") +
         '</div>' +
@@ -1065,42 +1073,32 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
       node.appendChild(slots);
       const match = matchFor(team);
       const est = match ? null : estimateFor(team);
-      const lead = team[0];
       if (match || est){
-        const src = match ? match.best : est.rec;
+        const hit = match || est, inv = hit.inv;
         const penalty = match ? 1
           : est.kind === "13" ? CORE_PENALTY
-          : (!team[2] || GROUP(team[2]) !== GROUP(src.c[2])) ? SWAP_PENALTY : 1;
-        const sc = scaled(src.d, lead, penalty);
+          : (!team[2] || GROUP(team[2]) !== GROUP(hit.rec.c[2])) ? SWAP_PENALTY : 1;
+        const off = Math.round((1 - penalty) * 100);
         const strip = document.createElement("div");
-        strip.className = "match" + (match ? "" : " est") +
-          (sc.w ? (sc.f < 1 ? " wep wdown" : " wep wup") : "");
-        strip.innerHTML = '<b class="num">#' + src.r + '</b>' +
-          '<span class="dps num">' + (match ? "" : "~") + fmt(sc.value) + ' DPS</span>' +
-          '<span class="bucket">' + (src.b || "?") + '</span>' +
-          (sc.w ? '<span class="wepTag ' + (sc.f < 1 ? "down" : "up") + '" title="' + BY_ID[lead].n + ' without ' + sc.w.s + ': scaled to ' +
-                  sc.w.b + wepNote(sc.w) +
-                  (sc.w.k === "4star" ? " (4-star stand-in)" : sc.w.k === "worst" ? " (weakest charted)" : "") + '">&#9876; ' + Math.round(sc.f * 100) + '%</span>' : "") +
-          (sc.s !== null ? '<span class="seqTag ' + (sc.q >= 1 ? "up" : "down") + '" title="' + BY_ID[lead].n +
-                  ' at S' + sc.s + ' — ' + Math.round(sc.q * 100) + '% of the projection, which calculates them at S' +
-                  ((seqOf(lead) || {}).s0 || 0) + '">S' + sc.s + ' ' + Math.round(sc.q * 100) + '%</span>' : "") +
-          (sc.p < 1 ? '<span class="swapTag" title="' +
-                  (sc.p === CORE_PENALTY
-                    ? 'Only the first and third slots match the projection\'s team — the second slot carries a lot, so a flat '
-                    : 'Third slot differs from the projection\'s: a flat ') +
-                  Math.round((1 - sc.p) * 100) + '% comes off">&minus;' +
-                  Math.round((1 - sc.p) * 100) + '%</span>' : "") +
-          (match
-            ? (match.variants > 1 ? '<span class="var">' + (match.mid ? "mid of " : "best of ") + match.variants + '</span>' : "")
-            : '<span class="var">estimate</span>');
-        strip.title = match
-          ? src.n + " — Team DPS projection, average of three rotations"
-          : "Estimate: this exact trio is not in the projection. Your " +
+        strip.className = "match" + (match ? "" : " est") + (inv.v === null ? " none" : "");
+        strip.innerHTML = inv.v === null
+          ? '<span>' + needText(hit.rec, inv) + '</span>'
+          : '<b class="num">#' + rankOf(hit.rec) + '</b>' +
+            '<span class="dps num">' + (match && !inv.approx ? "" : "~") + fmt(inv.v * penalty) + ' DPS</span>' +
+            '<span class="bucket">' + TIER_SHORT[inv.i] + '</span>' +
+            (off ? '<span class="swapTag" title="' +
+                    (penalty === CORE_PENALTY
+                      ? 'Only the first and third slots match a calculated team — the second slot carries a lot, so a flat '
+                      : 'Third slot differs from the calculated team: a flat ') +
+                    off + '% comes off">&minus;' + off + '%</span>' : "") +
+            (match
+              ? (match.variants > 1 ? '<span class="var">best of ' + match.variants + '</span>' : "")
+              : '<span class="var">estimate</span>');
+        strip.title = (match ? "" : "Estimate: this exact trio is not calculated. Your " +
             (est.kind === "13" ? "first and third slots" : "first two slots") + " match " +
-            est.variants + " projection team" + (est.variants === 1 ? "" : "s") +
-            "; shown is the lowest of them (" + src.n + ").";
-        if (sc.w) strip.title += " Scaled to " + Math.round(sc.f * 100) + "% because " + BY_ID[lead].n +
-          " is flagged without " + sc.w.s + " (standard: " + sc.w.b + wepNote(sc.w) + ").";
+            est.variants + " calculated team" + (est.variants === 1 ? "" : "s") + "; shown is the lowest of them. ") +
+          teamName(hit.rec) + ". Main DPS: " + BY_ID[hit.rec.c[0]].n + "." +
+          (inv.v === null ? "" : " " + TIERS[inv.i][1] + (inv.approx ? ", " + inv.approx : "") + ". Average of four rotations.");
         node.appendChild(strip);
       }
       wrap.appendChild(node);
@@ -1161,67 +1159,85 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
     rows.forEach(([l,v]) => { lastStats[l] = String(v); });
   }
 
-  function render(){ renderStats(); renderGrid(); renderTeams(); renderBench(); refreshDetails(); }
+  function render(){ $("#invest").value = state.tier; $("#btnUndo").hidden = !undoTeams; renderStats(); renderGrid(); renderTeams(); renderBench(); refreshDetails(); }
 
   // ---- recommended teams ----
   const RECS = (typeof TEAMS !== "undefined" && Array.isArray(TEAMS)) ? TEAMS : [];
   // A composition key ignores slot order and folds the Rover forms together,
-  // so a board team matches the projection however it was arranged.
+  // so a board team matches a calculated one however it was arranged.
   const compKey = ids => ids.filter(Boolean).map(GROUP).sort().join("|");
-  const RECS_BY_KEY = new Map();
+  const RECS_BY_KEY = new Map();     // trio -> its variants (other resonance mode or main DPS)
   RECS.forEach(t => {
     const k = compKey(t.c);
     if (!RECS_BY_KEY.has(k)) RECS_BY_KEY.set(k, []);
     RECS_BY_KEY.get(k).push(t);
   });
-  RECS_BY_KEY.forEach(list => list.sort((a,b) => b.d - a.d));
-  // The projection often runs the same trio at several difficulties. "mid" is the
-  // honest middle - the run you can actually expect - so it wins when offered.
-  const preferMid = list => {
-    const mid = list.filter(t => t.b === "mid");
-    return mid.length ? mid : list;
-  };
-  // Slots 1+2 alone already pin most of a team's damage, so when the full trio
-  // is not in the projection we fall back to whatever the pair can tell us.
-  const PAIR_BY_KEY = new Map();     // lead + second slot
-  const PAIR13_BY_KEY = new Map();   // lead + third slot, a looser match
-  RECS.forEach(t => {
-    if (t.c.length < 2) return;
-    const k = GROUP(t.c[0]) + "|" + GROUP(t.c[1]);
-    if (!PAIR_BY_KEY.has(k)) PAIR_BY_KEY.set(k, []);
-    PAIR_BY_KEY.get(k).push(t);
-    if (t.c.length < 3) return;
-    const k13 = GROUP(t.c[0]) + "|" + GROUP(t.c[2]);
-    if (!PAIR13_BY_KEY.has(k13)) PAIR13_BY_KEY.set(k13, []);
-    PAIR13_BY_KEY.get(k13).push(t);
-  });
-  // The projection often lists the same trio more than once (different builds);
-  // a board team is credited with the strongest of them.
-  function matchFor(team){
-    const filled = team.filter(Boolean);
-    if (filled.length !== 3) return null;
-    const list = RECS_BY_KEY.get(compKey(team));
-    if (!list) return null;
-    const pool = preferMid(list);
-    return { best: pool[0], variants: list.length, mid: pool[0].b === "mid" };
+  const modeOf = (rec, i) => rec.m[i] || "";
+  const teamName = rec => rec.c.map((m,i) => BY_ID[m].n + (modeOf(rec, i) ? " (" + modeOf(rec, i) + ")" : "")).join(", ");
+
+  // ---- investment ----
+  // A picked investment reads that column. "Auto" reads the one your S badges and signature flags
+  // reach. phrololab publishes no column for "S2+ main without every signature", so there the missing
+  // signatures are taken off at the rate they cost the same team at S0 (approx).
+  function invested(rec){
+    const d = rec.d;
+    const at = i => ({ v: d[i] || null, i, approx: "" });
+    if (state.tier !== "auto") return at(TIER_KEYS.indexOf(state.tier));
+    const [main, ...rest] = rec.c;
+    const mainSig = hasSig(main), restSig = rest.every(hasSig);
+    const restS2 = rest.every(m => fixedSeq(m) || seqAt(m) >= 2);
+    const seq = fixedSeq(main) ? (restS2 && mainSig && restSig ? 6 : 0) : seqAt(main);
+    const base = seq >= 6 ? (restS2 && mainSig && restSig ? 6 : 5) : seq >= 3 ? 4 : seq >= 2 ? 3 : S0R1;
+    if (!d[base] || (mainSig && restSig)) return at(base);
+    if (base === S0R1 && !restSig) return at(mainSig ? 1 : 0);
+    const rate = (a, b) => d[a] && d[b] ? d[a] / d[b] : 1;
+    return { v: d[base] * (restSig ? 1 : rate(1, 2)) * (mainSig ? 1 : rate(0, 1)), i: base,
+             approx: "reduced for the missing signature of " +
+               names(rec.c.filter(m => !hasSig(m))) };
   }
-  // Estimate: the LAST projection team sharing this team's first two slots —
-  // the lowest-ranked of them, so the number reads as a floor, not a promise.
+  // Some teams only work from a certain sequence on; phrololab lists no figure below it.
+  function needText(rec, inv){
+    const first = rec.d.findIndex(Boolean);
+    return first > inv.i ? "needs " + TIER_SHORT[first] + " or more" : "not calculated at " + TIER_SHORT[inv.i];
+  }
+  // Rank among all trios, each by its best variant, at the picked investment (Auto: S0R1 team).
+  let ranks = { tier: null, map: new Map() };
+  function rankOf(rec){
+    if (ranks.tier !== state.tier){
+      const i = state.tier === "auto" ? S0R1 : TIER_KEYS.indexOf(state.tier);
+      const best = [...RECS_BY_KEY].map(([k, list]) => [k, Math.max(...list.map(t => t.d[i] || 0))]).sort((a,b) => b[1] - a[1]);
+      ranks = { tier: state.tier, map: new Map(best.map(([k, v], n) => [k, v ? n + 1 : "–"])) };
+    }
+    return ranks.map.get(compKey(rec.c));
+  }
+  const byDps = list => list.map(rec => ({ rec, inv: invested(rec) })).sort((a,b) => (b.inv.v || 0) - (a.inv.v || 0));
+
+  // Main + second slot alone already pin most of a team's damage, so when the full trio
+  // is not calculated we fall back to whatever the pair can tell us.
+  const PAIR_BY_KEY = new Map();     // main + second slot
+  const PAIR13_BY_KEY = new Map();   // main + third slot, a looser match
+  RECS.forEach(t => {
+    [[PAIR_BY_KEY, 1], [PAIR13_BY_KEY, 2]].forEach(([map, slot]) => {
+      const k = GROUP(t.c[0]) + "|" + GROUP(t.c[slot]);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(t);
+    });
+  });
+  // A trio with several variants is credited with the strongest of them.
+  function matchFor(team){
+    if (team.filter(Boolean).length !== 3) return null;
+    const list = RECS_BY_KEY.get(compKey(team));
+    return list ? { ...byDps(list)[0], variants: list.length } : null;
+  }
+  // Estimate: the LOWEST calculated team sharing this team's first two slots,
+  // so the number reads as a floor, not a promise.
   function estimateFor(team){
     if (!team[0]) return null;
-    const pick = (list, kind) => {
-      const pool = preferMid(list);
-      return { rec: pool[pool.length-1], variants: list.length, mid: pool[0].b === "mid", kind };
+    const pick = (map, other, kind) => {
+      const list = byDps((other && map.get(GROUP(team[0]) + "|" + GROUP(other))) || []).filter(x => x.inv.v);
+      return list.length ? { ...list[list.length-1], variants: list.length, kind } : null;
     };
-    if (team[1]){
-      const list = PAIR_BY_KEY.get(GROUP(team[0]) + "|" + GROUP(team[1]));
-      if (list && list.length) return pick(list, "12");
-    }
-    if (team[2]){
-      const list = PAIR13_BY_KEY.get(GROUP(team[0]) + "|" + GROUP(team[2]));
-      if (list && list.length) return pick(list, "13");
-    }
-    return null;
+    return pick(PAIR_BY_KEY, team[1], "12") || pick(PAIR13_BY_KEY, team[2], "13");
   }
   const placedAs = rec => {
     const k = compKey(rec.c);
@@ -1230,29 +1246,19 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
     return 0;
   };
   const fmt = n => Math.round(n).toLocaleString("en-US");
-  // The lead slot carries the damage, so that is the one whose weapon we apply.
-  // A team whose third slot is not the one the projection ran loses a flat 5%:
+  // A team whose third slot is not the calculated one loses a flat 5%:
   // the support slot is worth something, just not enough to model per character.
-  const SWAP_PENALTY = 0.95;    // third slot is not the projection's
+  const SWAP_PENALTY = 0.95;    // third slot is not the calculated team's
   const CORE_PENALTY = 0.75;    // second slot is not either: the core pairing is broken
-  function scaled(dps, leadId, penalty){
-    const f = leadId ? sigFactor(leadId) : 1;
-    const q = leadId ? seqFactor(leadId) : 1;
-    const p = penalty || 1;
-    return {
-      value: dps * f * q * p,
-      f, q, p,
-      w: Math.abs(f - 1) > 0.001 ? weaponOf(leadId) : null,
-      s: (leadId && Math.abs(q - 1) > 0.001) ? seqAt(leadId) : null
-    };
-  }
   let detailId = null;
   let recFilter = "all";   // all | ready | spent | missing
+  const REC_PAGE = 40;     // supports sit in 150+ teams
+  let recLimit = REC_PAGE;
   let justPlaced = null;   // {t,s} of the slot that last received someone
 
   function recsFor(id){
     const g = GROUP(id);
-    return RECS.filter(t => t.c.some(m => GROUP(m) === g));
+    return [...RECS_BY_KEY.values()].filter(list => list[0].c.some(m => GROUP(m) === g)).map(list => byDps(list)[0]);
   }
   // Three tiers, because "I can't build this" has two very different causes:
   //   ready   — every member owned with a charge to spare, place it now
@@ -1277,8 +1283,10 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
     return { tier:"ready", missing:[], spent:[], why:"" };
   }
   const TIER_LABEL = { placed:"On board", ready:"Add team", spent:"No charges", missing:"Not owned" };
+  // charges are the only limit: a team already on the board can be placed again
+  const canAdd = (rec, f) => f.tier === "ready" || (f.tier === "placed" && rec.c.every(m => left(m) > 0));
   function fieldTeam(rec){
-    if (evaluate(rec).tier !== "ready") return;
+    if (!canAdd(rec, evaluate(rec))) return;
     const last = state.teams[state.teams.length-1];
     const row = rec.c.slice(0,3);
     while (row.length < 3) row.push(null);
@@ -1288,24 +1296,30 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
     renderRecs();
   }
 
-  const recScale = rec => scaled(rec.d, rec.c[0]);
+  const memberChips = (rec, tagOf) => rec.c.map((m, i) => {
+    const c = BY_ID[m], tag = tagOf ? tagOf(m) : "";
+    return '<span class="m' + (tag === "not owned" ? " no" : tag ? " out" : "") + '" style="--el:var(--el-' + c.e + ')">' +
+           '<img src="' + img(m) + '" alt="" loading="lazy">' + c.n +
+           (modeOf(rec, i) ? '<i class="mode">' + modeOf(rec, i) + '</i>' : "") +
+           (tag ? '<i class="tag">' + tag + '</i>' : "") + '</span>';
+  }).join("");
   const TIER_ORDER = { placed:0, ready:1, spent:2, missing:3 };
   function renderRecs(){
     const list = $("#recs");
     list.textContent = "";
-    const all = recsFor(detailId).map(r => ({ r, f: evaluate(r) }));
+    const all = recsFor(detailId).map(({ rec, inv }) => ({ r: rec, inv, f: evaluate(rec) }));
     const count = { all: all.length, placed:0, ready:0, spent:0, missing:0 };
     for (const x of all) count[x.f.tier]++;
     renderTierChips(count);
 
     let recs = recFilter === "all" ? all : all.filter(x => x.f.tier === recFilter);
-    recs.sort((a,b) => (TIER_ORDER[a.f.tier] - TIER_ORDER[b.f.tier]) || (a.r.r - b.r.r));
+    recs.sort((a,b) => (TIER_ORDER[a.f.tier] - TIER_ORDER[b.f.tier]) || ((b.inv.v || 0) - (a.inv.v || 0)));
 
     if (!recs.length){
       const li = document.createElement("li");
       li.className = "empty";
       li.textContent = !all.length
-        ? "No team in the current projection uses " + BY_ID[detailId].n + " yet."
+        ? "phrololab has no team with " + BY_ID[detailId].n + " yet."
         : recFilter === "placed"
           ? "None of their teams is on the board yet."
         : recFilter === "ready"
@@ -1316,27 +1330,28 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
       list.appendChild(li);
       return;
     }
-    for (const { r, f } of recs){
+    for (const { r, f, inv } of recs.slice(0, recLimit)){
       const li = document.createElement("li");
       li.className = "rec " + f.tier;
-      li.innerHTML = '<div class="rank">#' + r.r + '</div>' +
-        '<div class="mem">' + r.c.map(m => {
-          const c = BY_ID[m];
-          const state = !uses(m) ? " no" : (left(m) <= 0 ? " out" : "");
-          return '<span class="m' + state + '" style="--el:var(--el-' + c.e + ')">' +
-                 '<img src="' + img(m) + '" alt="" loading="lazy">' + c.n +
-                 (state === " no" ? '<i class="tag">not owned</i>' : "") +
-                 (state === " out" ? '<i class="tag">0 left</i>' : "") + '</span>';
-        }).join("") + '</div>' +
-        '<button class="btn act"' + (f.tier === "ready" ? "" : " disabled") + '>' + TIER_LABEL[f.tier] + '</button>' +
-        '<div class="meta">' + (recScale(r).w ? "&#9876; " : "") + fmt(recScale(r).value) + ' DPS &middot; ' + (r.b || "?") +
+      li.innerHTML = '<div class="rank">#' + rankOf(r) + '</div>' +
+        '<div class="mem">' + memberChips(r, m => !uses(m) ? "not owned" : left(m) <= 0 ? "0 left" : "") + '</div>' +
+        '<button class="btn act"' + (canAdd(r, f) ? "" : " disabled") + '>' + (f.tier === "placed" && canAdd(r, f) ? "Add again" : TIER_LABEL[f.tier]) + '</button>' +
+        '<div class="meta">' + (inv.v === null ? needText(r, inv)
+          : '<span' + (inv.approx ? ' title="' + inv.approx + '">~' : '>') + fmt(inv.v) + ' DPS</span> &middot; ' + TIER_SHORT[inv.i]) +
         (f.why ? ' &middot; <span class="why">' + f.why + '</span>' : "") + '</div>';
-      if (f.tier === "ready") li.querySelector(".act").onclick = () => fieldTeam(r);
+      if (canAdd(r, f)) li.querySelector(".act").onclick = () => fieldTeam(r);
       list.appendChild(li);
+    }
+    if (recs.length > recLimit){
+      const more = document.createElement("button");
+      more.className = "btn more";
+      more.textContent = "Show all " + recs.length;
+      more.onclick = () => { recLimit = Infinity; renderRecs(); };
+      list.appendChild(more);
     }
   }
 
-  const TIERS = [
+  const REC_TIERS = [
     ["all", "All"],
     ["placed", "On the board"],
     ["ready", "Ready now"],
@@ -1346,18 +1361,24 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
   function renderTierChips(count){
     const box = $("#tierChips");
     box.textContent = "";
-    for (const [key, label] of TIERS){
+    for (const [key, label] of REC_TIERS){
       const b = document.createElement("button");
       b.className = "chip tier-" + key;
       b.setAttribute("aria-pressed", recFilter === key);
       b.disabled = key !== "all" && !count[key];
       b.innerHTML = label + ' <b class="n num">' + count[key] + '</b>';
-      b.onclick = () => { recFilter = key; renderRecs(); };
+      b.onclick = () => { recFilter = key; recLimit = REC_PAGE; renderRecs(); };
       box.appendChild(b);
     }
   }
 
+  // Median damage of the teams this resonator carries, column a relative to column b.
+  function share(id, a, b){
+    const r = RECS.filter(t => t.c[0] === id && t.d[a] && t.d[b]).map(t => t.d[a] / t.d[b]).sort((x,y) => x - y);
+    return r.length ? Math.round(r[r.length >> 1] * 100) : null;
+  }
   function openDetails(id){
+    if (detailId !== id) recLimit = REC_PAGE;
     detailId = id;
     const c = BY_ID[id], n = uses(id), rest = left(id);
     const head = $("#charHead");
@@ -1366,52 +1387,111 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
       '<div><h2>' + c.n + '</h2><p>' + c.s + '&#9733; &middot; ' + c.e + ' &middot; ' + c.w + ' &middot; ' +
       (n ? rest + " of " + n + " charge" + (n === 1 ? "" : "s") + " left" : "not in your roster") +
       (isShared(id) ? " (Rover shares one pool)" : "") + '</p>' +
-      (!weaponOf(id)
-        ? '<p class="wepline none">arabwuwa publishes no weapon comparison for ' + c.n + ' yet</p>'
+      (!sigOf(id)
+        ? '<p class="wepline none">' + (BUILD[id] ? "Calculated with " + buildOf(id).b + ", no signature to flag" : "Not in any calculated team yet") + '</p>'
         : '<button class="wepline" id="wepToggle" aria-pressed="' + (hasSig(id) ? "true" : "false") + '">' +
           '<span class="mark">&#9876;</span>' +
           (hasSig(id)
-            ? '<span>' + weaponOf(id).s + '</span><i>signature &middot; full damage</i>'
-            : '<span>' + weaponOf(id).b + wepNote(weaponOf(id)) + '</span><i>' + wepKind(weaponOf(id)) +
-              ' &middot; ' + Math.round(weaponOf(id).f * 100) + '% of ' + weaponOf(id).s + '</i>') +
+            ? '<span>' + sigOf(id) + '</span><i>signature R1</i>'
+            : '<span>' + buildOf(id).b + '</span><i>without ' + sigOf(id) +
+              (share(id, 0, 1) ? ' &middot; ' + share(id, 0, 1) + '% as main DPS' : "") + '</i>') +
           '</button>') + '</div>' +
-      '<a class="btn out" href="https://arabwuwa.com/characters/' + id + '/" target="_blank" rel="noopener">arabwuwa &#8599;</a>';
+      '<a class="btn out" href="https://phrololab.com/' + (BUILD[id] ? "#dps=true&amp;r=" + encodeURIComponent(buildOf(id).p.replace(/ /g, "")) : "") +
+      '" target="_blank" rel="noopener">phrololab &#8599;</a>';
     const wt = $("#wepToggle");
     if (wt) wt.onclick = () => { toggleSig(id); openDetails(id); };
     renderSeq(id);
     renderRecs();
     if (!$("#dlgChar").open) $("#dlgChar").showModal();
   }
+  const SEQ_TIER = { 0:S0R1, 2:3, 3:4, 6:5 };      // the sequences phrololab calculates a main DPS at
   function renderSeq(id){
     const box = $("#seqRow");
-    const d = seqOf(id);
     box.textContent = "";
-    box.hidden = false;
-    if (!d){
+    box.hidden = !BUILD[id];
+    if (box.hidden) return;
+    if (fixedSeq(id)){
       const p = document.createElement("p");
       p.className = "seqNone";
-      p.textContent = "No sequence damage chart published for " + BY_ID[id].n + " yet — teams they lead are not scaled.";
+      p.textContent = "Always calculated at S6.";
       box.appendChild(p);
       return;
     }
-    const base = d.s0 || 0;
     const label = document.createElement("span");
     label.className = "seqLabel";
     label.textContent = "Sequence";
     box.appendChild(label);
     for (let n = 0; n <= 6; n++){
+      const pct = n in SEQ_TIER ? share(id, SEQ_TIER[n], S0R1) : null;
       const b = document.createElement("button");
-      b.className = "chip seqChip" + (n === base ? " base" : "");
+      b.className = "chip seqChip";
       b.setAttribute("aria-pressed", seqAt(id) === n);
-      b.innerHTML = "S" + n + ' <b class="n num">' + Math.round((d.v[n] / (d.v[base] || 100)) * 100) + "%</b>";
-      b.title = n === base ? "What the projection calculates them at" : "";
+      b.innerHTML = "S" + n + (pct ? ' <b class="n num">' + pct + "%</b>" : "");
+      b.title = n in SEQ_TIER ? (pct ? "Team damage as main DPS, relative to S0" : "")
+        : "Not calculated: counts as S" + (n > 3 ? 3 : 0);
       b.onclick = () => { setSeq(id, n); openDetails(id); };
       box.appendChild(b);
     }
   }
   $("#charClose").onclick = () => $("#dlgChar").close();
 
+  // ---- auto teams ----
+  let autoPlan = null;     // {kept, teams} shown in the dialog
+  function planTeams(){
+    const kept = $("#autoKeep").checked ? state.teams.filter(t => t.c.every(Boolean)) : [];
+    const groups = Object.keys(state.owned);
+    const caps = groups.map(g => state.owned[g] - kept.reduce((n,t) => n + t.c.filter(m => GROUP(m) === g).length, 0));
+    const cands = [];
+    for (const list of RECS_BY_KEY.values()){
+      if (!list[0].c.every(uses)) continue;
+      const { rec, inv } = byDps(list)[0];         // the variant that is strongest at this investment
+      if (inv.v) cands.push({ rec, inv, v: inv.v, g: rec.c.map(m => groups.indexOf(GROUP(m))) });
+    }
+    const max = Math.floor(Number($("#autoMax").value)) || Infinity;
+    const res = solveTeams(cands, caps, Math.max(0, max - kept.length), 1500);
+    const teams = res.picks.map(i => cands[i]).sort((a,b) => b.v - a.v);
+    teams.forEach(t => t.g.forEach(g => caps[g]--));
+    return { kept, teams, value: res.value, bound: res.bound,
+             left: groups.map((g,i) => [g, caps[i]]).filter(x => x[1] > 0) };
+  }
+  function renderAuto(){
+    const p = autoPlan = planTeams();
+    const n = p.teams.length, off = p.bound ? (p.bound - p.value) / p.bound : 0;
+    $("#autoInvest").value = state.tier;
+    $("#autoSum").textContent = n
+      ? n + (p.kept.length ? " new" : "") + " team" + (n === 1 ? "" : "s") + ", " + fmt(p.value) + " DPS in total" +
+        (p.kept.length ? " (plus " + p.kept.length + " kept)" : "") +
+        (off > 1e-6 ? ". Not proven best: at most " + (off * 100).toFixed(1) + "% more is possible." : "")
+      : "No calculated team fits your owned resonators and charges.";
+    $("#autoList").innerHTML = p.teams.map((t,i) =>
+      '<li class="rec ready"><div class="rank">' + (p.kept.length + i + 1) + '</div>' +
+      '<div class="mem">' + memberChips(t.rec) + '</div>' +
+      '<div class="meta">' + (t.inv.approx ? "~" : "") + fmt(t.v) + ' DPS &middot; ' + TIER_SHORT[t.inv.i] + '</div></li>').join("");
+    const name = g => GROUP_NAME[g] || BY_ID[g].n;
+    $("#autoLeft").textContent = p.left.length
+      ? "Charges left over: " + p.left.map(([g,k]) => name(g) + (k > 1 ? " ×" + k : "")).join(", ") : "Every charge is used.";
+    $("#autoApply").disabled = !n;
+    $("#autoApply").textContent = p.kept.length ? "Add teams" : "Replace teams";
+  }
+  $("#btnAuto").onclick = () => { renderAuto(); $("#dlgAuto").showModal(); };
+  $("#autoMax").oninput = renderAuto;
+  $("#autoKeep").onchange = renderAuto;
+  $("#autoCancel").onclick = () => $("#dlgAuto").close();
+  $("#autoApply").onclick = () => {
+    const before = state.teams;
+    state.teams = autoPlan.kept.concat(autoPlan.teams.map(t => newTeam(t.rec.c.slice())));
+    sel = null; commit();
+    undoTeams = before; render();
+    $("#dlgAuto").close();
+  };
+  $("#btnUndo").onclick = () => { state.teams = undoTeams; sel = null; commit(); };
+
   // ---- tools ----
+  const invest = $("#invest"), autoInvest = $("#autoInvest");
+  invest.innerHTML = autoInvest.innerHTML = '<option value="auto">Auto: my sequences + signatures</option>' +
+    TIERS.map(([k, label]) => '<option value="' + k + '">' + label + '</option>').join("");
+  invest.onchange = () => { state.tier = invest.value; commit(); };
+  autoInvest.onchange = () => { state.tier = autoInvest.value; commit(); renderAuto(); };
   $("#btnClearTeams").onclick = () => {
     state.teams.forEach(t => { t.c = [null,null,null]; });
     sel = null; commit();
@@ -1422,7 +1502,7 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
   };
   const dlg = $("#dlg");
   $("#btnTransfer").onclick = () => {
-    $("#payload").value = JSON.stringify({ owned: state.owned, teams: state.teams });   // teams: [{c,p}]
+    $("#payload").value = JSON.stringify({ owned: state.owned, teams: state.teams, nosig: state.nosig, seq: state.seq, tier: state.tier });   // teams: [{c,p}]
     dlg.showModal();
   };
   $("#btnClose").onclick = () => dlg.close();
@@ -1437,7 +1517,7 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
     let d;
     try { d = JSON.parse($("#payload").value); } catch(e){ alert("That is not valid JSON — paste the whole payload, braces included."); return; }
     if (!d || typeof d.owned !== "object" || !Array.isArray(d.teams)){ alert("Payload is missing 'owned' or 'teams'."); return; }
-    state = migrate({ owned: d.owned, teams: d.teams, seeded:false });
+    state = migrate({ owned: d.owned, teams: d.teams, nosig: d.nosig, seq: d.seq, tier: d.tier, seeded:false });
     sel = null; commit(); dlg.close();
   };
   document.addEventListener("keydown", e => { if (e.key === "Escape" && sel){ sel = null; renderGrid(); } });

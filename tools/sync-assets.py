@@ -6,7 +6,7 @@ bundle (~/projects/game-assets, `./assets.py all` there):
   img/roster/*.webp tall art, 200 px wide          (roster, team slots, bench; the Rovers share rover.webp)
   img/live/<id>.webm + live.js                     animated roster portraits (the bundle's 176x220 "small" loop)
 The shared Rover card keeps its static art: one card for four forms, gender not chosen yet.
-Team data (teams.js, sequences.js, weapons.js) still comes from this repo's own update-*.py.
+Team data (teams.js, builds.js) comes from this repo's own update-teams.py.
   python3 tools/sync-assets.py"""
 import json, os, shutil, sys
 
