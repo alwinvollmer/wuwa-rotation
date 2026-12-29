@@ -39,4 +39,5 @@ git add -A chars.js live.js img teams.js builds.js && git commit -m "data: updat
 - The script skips resonators that are not in `chars.js` and prints them (phrololab also lists announced ones).
 - Investment "Auto" = `invested()` in `index.html`: exact column where phrololab has one, otherwise `~` (rate taken from the S0 columns).
 - `autoteams.js` `solveTeams()` is a pure function (also loads in node). Checked 2026-12-29 against HiGHS (scipy `milp`) on 60 random rosters: up to 12 charges each, repeats allowed: same optimum every time, max 0.3 s. Re-check that way after changing it.
+- Evenness slider = `balanceTeams()` in the same file: same solver, team value `v^(1-a)/(1-a)` with `a` from `EVEN_CURVE`, team count fixed to that of the highest total. Checked the same way (468 plans, all optimal, max 1.2 s). "Raise the weakest team, then maximise the total" was tried and dropped: up to 6 s and it leaves the rest uneven.
 - Animated portraits: `<video muted loop playsinline>`, only on-screen ones play (IntersectionObserver).

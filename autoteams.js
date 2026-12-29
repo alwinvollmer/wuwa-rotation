@@ -117,4 +117,26 @@ function solveTeams(cands, caps, limit = Infinity, ms = 1000) {
   node(all, cap0, 0, [], Infinity);
   return { picks: best.picks, value: best.value, bound: timedOut ? Math.max(openBound, best.value) : best.value };
 }
-if (typeof module !== "undefined") module.exports = solveTeams;
+
+// Same input, but trades total for evenness: 0 = highest total ... EVEN_CURVE.length - 1 = as even as it gets.
+// A team counts v^(1-a) / (1-a) instead of v, so the higher a, the more a gain for a weak team outweighs
+// the same gain for a strong one. More DPS always counts for something: no team is made weaker for nothing.
+// The number of teams stays that of the highest total (otherwise the evenest set would be a single team),
+// and no team is weaker than the weakest one there.
+// Returns {picks, total, best: the highest total, proven}.
+const EVEN_CURVE = [0, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16];
+function balanceTeams(cands, caps, limit = Infinity, even = 0, ms = 1000) {
+  const top = solveTeams(cands, caps, limit, ms), n = top.picks.length, a = EVEN_CURVE[even];
+  const plain = { picks: top.picks, total: top.value, best: top.value, proven: top.bound - top.value < 1 };
+  if (!a || n < 2) return plain;
+  const floor = Math.min(...top.picks.map(i => cands[i].v)), max = Math.max(...cands.map(c => c.v));
+  const worth = v => a === 1 ? Math.log(v / max) : (1 - Math.pow(v / max, 1 - a)) / (a - 1);     // 0 at max, below it negative
+  const low = worth(floor), idx = cands.map((_, i) => i).filter(i => cands[i].v >= floor);
+  if (!(low < 0)) return plain;                                // every team is equally strong
+  const SCALE = 1e8;                                           // each team's base of n * SCALE makes n teams beat any n - 1
+  const res = solveTeams(idx.map(i => ({ v: (1 - worth(cands[i].v) / low + n) * SCALE, g: cands[i].g })), caps, n, ms);
+  if (res.picks.length < n) return { ...plain, proven: false };
+  const picks = res.picks.map(k => idx[k]);
+  return { picks, total: picks.reduce((s, i) => s + cands[i].v, 0), best: top.value, proven: plain.proven && res.bound - res.value < 1 };
+}
+if (typeof module !== "undefined") module.exports = { solveTeams, balanceTeams, EVEN_CURVE };

@@ -339,6 +339,9 @@ video.live.shown{opacity:1}
   background:var(--slot); color:var(--ink); border:1px solid var(--edge-hi); border-radius:var(--r); padding:3px 6px; font:600 .8rem "Barlow",sans-serif;
 }
 .autoOpts input[type="number"]{width:62px}
+.autoOpts .even{flex:1 1 100%}
+.autoOpts .even input{flex:1; min-width:90px; accent-color:var(--gold)}
+.autoOpts .even small{color:var(--ink-faint); white-space:nowrap}
 dialog p.autoSum{color:var(--ink); font-weight:600}
 .rec .m .mode{font-style:normal; font-size:.66rem; color:var(--ink-faint)}
 .recs .more{align-self:center; margin:4px 0; flex:none}
@@ -619,11 +622,13 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
 <dialog id="dlgAuto">
   <header><h2>Auto teams</h2></header>
   <div class="body">
-    <p>The set of teams with the highest total DPS your owned resonators and their charges allow. Charges are the only limit: a strong team can appear more than once.</p>
+    <p>The best set of teams your owned resonators and their charges allow. Charges are the only limit: a strong team can appear more than once.</p>
     <div class="autoOpts">
       <label>Investment <select id="autoInvest"></select></label>
       <label>Teams <input id="autoMax" type="number" min="1" max="99" placeholder="max"></label>
       <label><input id="autoKeep" type="checkbox"> Keep full teams (incomplete ones are replaced)</label>
+      <label class="even" title="Gives up some total DPS to make the weaker teams stronger. The number of teams stays the same.">Evenness
+        <small>highest total</small><input id="autoEven" type="range" min="0" step="1"><small>most even</small></label>
     </div>
     <p id="autoSum" class="autoSum"></p>
     <ol class="recs" id="autoList"></ol>
@@ -726,7 +731,7 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
   let filt = { q:"", el:new Set(), s:new Set(), owned:false, avail:false };
 
   function newTeam(c){ return { c: c || [null,null,null], p:false }; }   // declaration: load() runs before any const here
-  function blank(){ return { owned:{}, teams:[newTeam(),newTeam(),newTeam()], nosig:{}, seq:{}, tier:"auto", seeded:false }; }
+  function blank(){ return { owned:{}, teams:[newTeam(),newTeam(),newTeam()], nosig:{}, seq:{}, tier:"auto", even:0, seeded:false }; }
   function migrate(s){
     const owned = {};
     for (const [k,v] of Object.entries(s.owned || {})){
@@ -745,6 +750,7 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
     }
     s.seq = seq;
     if (!TIER_KEYS.includes(s.tier)) s.tier = "auto";
+    s.even = Math.max(0, Math.min(EVEN_CURVE.length - 1, Math.round(Number(s.even)) || 0));
     // v1 saved a team as a bare [a,b,c]; it is now { c:[a,b,c], p:premium }.
     s.teams = (Array.isArray(s.teams) ? s.teams : []).map(t => {
       const src = Array.isArray(t) ? t : (t && Array.isArray(t.c) ? t.c : null);
@@ -1448,20 +1454,24 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
       if (inv.v) cands.push({ rec, inv, v: inv.v, g: rec.c.map(m => groups.indexOf(GROUP(m))) });
     }
     const max = Math.floor(Number($("#autoMax").value)) || Infinity;
-    const res = solveTeams(cands, caps, Math.max(0, max - kept.length), 1500);
+    const res = balanceTeams(cands, caps, Math.max(0, max - kept.length), state.even, 1500);
     const teams = res.picks.map(i => cands[i]).sort((a,b) => b.v - a.v);
     teams.forEach(t => t.g.forEach(g => caps[g]--));
-    return { kept, teams, value: res.value, bound: res.bound,
+    return { kept, teams, total: res.total, best: res.best, proven: res.proven,
              left: groups.map((g,i) => [g, caps[i]]).filter(x => x[1] > 0) };
   }
   function renderAuto(){
     const p = autoPlan = planTeams();
-    const n = p.teams.length, off = p.bound ? (p.bound - p.value) / p.bound : 0;
+    const n = p.teams.length, cost = (p.best - p.total) / p.best;
+    $("#autoEven").value = state.even;
     $("#autoInvest").value = state.tier;
     $("#autoSum").textContent = n
-      ? n + (p.kept.length ? " new" : "") + " team" + (n === 1 ? "" : "s") + ", " + fmt(p.value) + " DPS in total" +
+      ? n + (p.kept.length ? " new" : "") + " team" + (n === 1 ? "" : "s") + ", " + fmt(p.total) + " DPS in total" +
+        (cost > 0 ? " (" + (cost * 100).toFixed(1) + "% below the highest)" : "") +
+        (n > 1 ? ", weakest " + fmt(p.teams[n-1].v) + ", strongest " + fmt(p.teams[0].v) : "") +
         (p.kept.length ? " (plus " + p.kept.length + " kept)" : "") +
-        (off > 1e-6 ? ". Not proven best: at most " + (off * 100).toFixed(1) + "% more is possible." : "")
+        (p.proven ? "." : ". Time limit hit: a better set may exist.") +
+        (state.even && n > 1 && cost <= 0 ? " Same total as without evenness: nothing better for the weaker teams at this setting." : "")
       : "No calculated team fits your owned resonators and charges.";
     $("#autoList").innerHTML = p.teams.map((t,i) =>
       '<li class="rec ready"><div class="rank">' + (p.kept.length + i + 1) + '</div>' +
@@ -1476,6 +1486,8 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
   $("#btnAuto").onclick = () => { renderAuto(); $("#dlgAuto").showModal(); };
   $("#autoMax").oninput = renderAuto;
   $("#autoKeep").onchange = renderAuto;
+  $("#autoEven").max = EVEN_CURVE.length - 1;
+  $("#autoEven").oninput = () => { state.even = Number($("#autoEven").value); save(); renderAuto(); };
   $("#autoCancel").onclick = () => $("#dlgAuto").close();
   $("#autoApply").onclick = () => {
     const before = state.teams;
@@ -1502,7 +1514,7 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
   };
   const dlg = $("#dlg");
   $("#btnTransfer").onclick = () => {
-    $("#payload").value = JSON.stringify({ owned: state.owned, teams: state.teams, nosig: state.nosig, seq: state.seq, tier: state.tier });   // teams: [{c,p}]
+    $("#payload").value = JSON.stringify({ owned: state.owned, teams: state.teams, nosig: state.nosig, seq: state.seq, tier: state.tier, even: state.even });   // teams: [{c,p}]
     dlg.showModal();
   };
   $("#btnClose").onclick = () => dlg.close();
@@ -1517,7 +1529,7 @@ dialog{background:color-mix(in srgb,var(--panel) 88%,transparent); backdrop-filt
     let d;
     try { d = JSON.parse($("#payload").value); } catch(e){ alert("That is not valid JSON — paste the whole payload, braces included."); return; }
     if (!d || typeof d.owned !== "object" || !Array.isArray(d.teams)){ alert("Payload is missing 'owned' or 'teams'."); return; }
-    state = migrate({ owned: d.owned, teams: d.teams, nosig: d.nosig, seq: d.seq, tier: d.tier, seeded:false });
+    state = migrate({ owned: d.owned, teams: d.teams, nosig: d.nosig, seq: d.seq, tier: d.tier, even: d.even, seeded:false });
     sel = null; commit(); dlg.close();
   };
   document.addEventListener("keydown", e => { if (e.key === "Escape" && sel){ sel = null; renderGrid(); } });
